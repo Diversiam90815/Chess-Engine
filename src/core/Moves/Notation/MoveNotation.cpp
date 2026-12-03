@@ -58,13 +58,21 @@ std::string MoveNotation::toSAN(const Move &move, const Chessboard &board, const
 		}
 	}
 
-	// check/mate indicators
-	if (isCheckmate)
-		notation += '#';
-	else if (isCheck)
-		notation += '+';
+	notation += checkSuffix(isCheck, isCheckmate);
 
 	return notation;
+}
+
+
+std::string MoveNotation::checkSuffix(const bool isCheck, const bool isCheckmate)
+{
+	if (isCheckmate)
+		return "#";
+
+	if (isCheck)
+		return "+";
+
+	return {};
 }
 
 

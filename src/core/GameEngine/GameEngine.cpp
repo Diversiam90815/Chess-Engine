@@ -45,6 +45,7 @@ MoveExecutionResult GameEngine::makeMove(const Move move)
 
 	MoveExecutionResult			result;
 
+	// The piece letter is read from the board before the move; check and mate are only known after it
 	result.notation = getMoveNotation(move);
 
 	if (!mMoveValidation.isMoveLegal(move))
@@ -63,6 +64,11 @@ MoveExecutionResult GameEngine::makeMove(const Move move)
 
 	if (move.isCapture())
 		result.capturedPiece = mMoveExecution.getLastCapturedPiece();
+
+	// The opponent is now the side to move
+	const bool givesCheck = mMoveValidation.isInCheck();
+	const bool givesMate  = givesCheck && mMoveValidation.isCheckmate();
+	result.notation += MoveNotation::checkSuffix(givesCheck, givesMate);
 
 	result.success = true;
 	return result;

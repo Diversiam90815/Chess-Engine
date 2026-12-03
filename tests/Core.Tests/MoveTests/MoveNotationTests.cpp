@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include "Notation/MoveNotation.h"
+#include "GameEngine.h"
 
 namespace MoveTests
 {
@@ -664,6 +665,112 @@ TEST_F(MoveNotationTests, BlackPawnPromotion)
 
 	const std::string notation = MoveNotation::toSAN(promoMove, mBoard, false, false);
 	EXPECT_EQ(notation, "e1=Q") << "Black pawn promotion should use same format";
+}
+
+
+//=============================================================================
+// CHECK AND CHECKMATE SUFFIX TESTS
+//=============================================================================
+
+TEST_F(MoveNotationTests, CheckSuffix)
+{
+	EXPECT_EQ(MoveNotation::checkSuffix(false, false), "");
+	EXPECT_EQ(MoveNotation::checkSuffix(true, false), "+");
+	EXPECT_EQ(MoveNotation::checkSuffix(true, true), "#") << "Checkmate wins over check";
+}
+
+
+/**
+ * @brief	Moves played through the engine get "+" or "#" from the position they lead to.
+ */
+class PlayedMoveNotationTests : public ::testing::Test
+{
+protected:
+	GameEngine mEngine;
+
+	void	   SetUp() override { mEngine.init(); }
+
+	void	   setPosition(std::string_view fen) { mEngine.getBoard().parseFEN(fen); }
+};
+
+
+TEST_F(PlayedMoveNotationTests, QuietMove_HasNoSuffix)
+{
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::e2, Square::e4, MoveFlag::DoublePawnPush));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "e4");
+}
+
+
+TEST_F(PlayedMoveNotationTests, Check_IsMarkedWithPlus)
+{
+	setPosition("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::d1, Square::a4, MoveFlag::Quiet));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "Qa4+");
+}
+
+
+TEST_F(PlayedMoveNotationTests, CaptureWithCheck_IsMarkedWithPlus)
+{
+	setPosition("4k3/8/8/1p6/8/8/8/3QK3 w - - 0 1");
+
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::d1, Square::b5, MoveFlag::Capture));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "Qxb5+");
+}
+
+
+TEST_F(PlayedMoveNotationTests, CastlingWithCheck_IsMarkedWithPlus)
+{
+	setPosition("5k2/8/8/8/8/8/8/4K2R w K - 0 1");
+
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::e1, Square::g1, MoveFlag::KingCastle));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "O-O+");
+}
+
+
+TEST_F(PlayedMoveNotationTests, BackRankMate_IsMarkedWithHash)
+{
+	setPosition("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1");
+
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::a1, Square::a8, MoveFlag::Quiet));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "Ra8#");
+}
+
+
+TEST_F(PlayedMoveNotationTests, FoolsMate_IsMarkedWithHash)
+{
+	EXPECT_EQ(mEngine.makeMove(Move(Square::f2, Square::f3, MoveFlag::Quiet)).notation, "f3");
+	EXPECT_EQ(mEngine.makeMove(Move(Square::e7, Square::e5, MoveFlag::DoublePawnPush)).notation, "e5");
+	EXPECT_EQ(mEngine.makeMove(Move(Square::g2, Square::g4, MoveFlag::DoublePawnPush)).notation, "g4");
+
+	MoveExecutionResult result = mEngine.makeMove(Move(Square::d8, Square::h4, MoveFlag::Quiet));
+
+	ASSERT_TRUE(result.success);
+	EXPECT_EQ(result.notation, "Qh4#");
+
+	// Looking for the mate tries the replies and takes them back, so the game is left as it was
+	EXPECT_EQ(mEngine.getMoveHistory().size(), 4u);
+	EXPECT_EQ(mEngine.getBoard().getCurrentSide(), Side::White);
+	EXPECT_TRUE(mEngine.isCheckmate());
+}
+
+
+TEST_F(PlayedMoveNotationTests, PreviewNotation_HasNoSuffix)
+{
+	// Notation for a move that is not played (e.g. a list of legal moves) cannot know about check yet
+	setPosition("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
+
+	EXPECT_EQ(mEngine.getMoveNotation(Move(Square::d1, Square::a4, MoveFlag::Quiet)), "Qa4");
 }
 
 } // namespace MoveTests

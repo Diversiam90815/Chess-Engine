@@ -25,6 +25,11 @@ public:
 	static std::string toSAN(const Move &move, const Chessboard &board, bool isCheck, bool isCheckmate);
 
 	/**
+	 * @brief	SAN suffix for the position a move leads to: "#" for checkmate, "+" for check, otherwise empty.
+	 */
+	static std::string checkSuffix(bool isCheck, bool isCheckmate);
+
+	/**
 	 * @brief Generate UCI notation (e.g., "e2e4", "e7e8q").
 	 */
 	static std::string toUCI(Move move);
